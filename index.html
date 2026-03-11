@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Warung Nasi Goreng Simulator - Pro Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-red: #d00000;
+            --primary-yellow: #ffba08;
+            --primary-brown: #370617;
+            --accent-green: #38b000;
+            --bg-game: #ffecd1;
+        }
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #1a1a1a;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        .game-font { font-family: 'Fredoka One', cursive; }
+
+        #app-container {
+            width: 100vw;
+            height: 100vh;
+            max-width: 480px;
+            margin: 0 auto;
+            background-color: var(--bg-game);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 0 40px rgba(0,0,0,0.8);
+        }
+
+        /* Layar Utama */
+        .screen {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            display: none;
+            flex-direction: column;
+            z-index: 10;
+            animation: fadeIn 0.4s ease-out;
+        }
+        .active { display: flex; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(1.05); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        /* SPLASH SCREEN */
+        #splash-screen {
+            background: radial-gradient(circle, var(--primary-red) 0%, #900 100%);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .logo-box {
+            animation: logoBounce 2s infinite;
+            text-align: center;
+        }
+
+        @keyframes logoBounce {
+            0%, 100% { transform: scale(1) rotate(-2deg); }
+            50% { transform: scale(1.1) rotate(2deg); }
+        }
+
+        .progress-bar-container {
+            width: 70%;
+            height: 15px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            margin-top: 30px;
+            overflow: hidden;
+            border: 2px solid white;
+        }
+
+        .progress-bar-fill {
+            width: 0%;
+            height: 100%;
+            background: var(--primary-yellow);
+            transition: width 0.1s;
+        }
+
+        /* TOMBOL CUSTOM */
+        .btn-main {
+            background: var(--primary-yellow);
+            color: var(--primary-brown);
+            padding: 15px 30px;
+            border-radius: 20px;
+            border-bottom: 6px solid #e85d04;
+            font-weight: bold;
+            font-size: 1.25rem;
+            transition: 0.1s;
+            cursor: pointer;
+            margin: 8px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        .btn-main:active {
+            transform: translateY(4px);
+            border-bottom-width: 2px;
+        }
+
+        /* AREA MEMASAK */
+        .wajan-area {
+            position: relative;
+            width: 200px;
+            height: 120px;
+            background: #333;
+            border-radius: 50% 50% 40% 40%;
+            border-bottom: 8px solid #111;
+        }
+        .wajan-handle {
+            position: absolute;
+            right: -60px; top: 20px;
+            width: 80px; height: 12px;
+            background: #111;
+            border-radius: 6px;
+        }
+        .api {
+            position: absolute;
+            bottom: -20px; left: 50%;
+            transform: translateX(-50%);
+            width: 100px; height: 40px;
+            background: orange;
+            border-radius: 50%;
+            filter: blur(10px);
+            animation: flicker 0.1s infinite alternate;
+            display: none;
+        }
+        @keyframes flicker {
+            from { opacity: 0.8; height: 35px; }
+            to { opacity: 1; height: 45px; }
+        }
+
+        .smoke {
+            position: absolute;
+            background: rgba(255,255,255,0.4);
+            border-radius: 50%;
+            animation: rise 1s forwards;
+            pointer-events: none;
+        }
+        @keyframes rise {
+            0% { transform: translateY(0) scale(1); opacity: 0.8; }
+            100% { transform: translateY(-120px) scale(2.5); opacity: 0; }
+        }
+
+        /* ITEM BOX */
+        .ingredient-item {
+            background: white;
+            border-radius: 15px;
+            padding: 8px;
+            text-align: center;
+            font-size: 0.8rem;
+            box-shadow: 0 4px 0 #ddd;
+            cursor: pointer;
+            transition: 0.1s;
+        }
+        .ingredient-item:active { transform: scale(0.9); }
+
+        /* BUBBLE CHAT */
+        .order-bubble {
+            background: white;
+            padding: 10px;
+            border-radius: 15px;
+            position: relative;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            min-width: 120px;
+            text-align: center;
+        }
+        .order-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -10px; left: 20px;
+            border-width: 10px 10px 0;
+            border-style: solid;
+            border-color: white transparent;
+        }
+
+        .shaking { animation: shake 0.3s infinite; }
+        @keyframes shake {
+            0% { transform: rotate(0deg); }
+            25% { transform: rotate(3deg); }
+            75% { transform: rotate(-3deg); }
+            100% { transform: rotate(0deg); }
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <!-- 1. SPLASH SCREEN -->
+    <div id="splash-screen" class="screen active">
+        <div class="logo-box">
+            <div class="text-white text-6xl mb-2">🍳</div>
+            <h1 class="game-font text-4xl text-yellow-400 drop-shadow-[0_4px_0_#370617]">WARUNG<br>NASI GORENG</h1>
+            <p class="text-white font-bold mt-2 italic">Si Paling Jago Goreng!</p>
+        </div>
+        <div class="progress-bar-container">
+            <div id="load-progress" class="progress-bar-fill"></div>
+        </div>
+    </div>
+
+    <!-- 2. MENU UTAMA -->
+    <div id="main-menu" class="screen bg-orange-100 items-center justify-center">
+        <div class="mb-10 text-center">
+            <h2 class="game-font text-5xl text-red-600 drop-shadow-md">NASGOR KINGS</h2>
+            <div class="text-sm font-bold text-gray-500 uppercase tracking-widest mt-2">Simulator Bisnis Nasi Goreng</div>
+        </div>
+        <div class="flex flex-col w-64">
+            <button onclick="changeScreen('gameplay')" class="btn-main">MAINKAN</button>
+            <button onclick="changeScreen('shop')" class="btn-main">BELANJA BAHAN</button>
+            <button onclick="changeScreen('recipes')" class="btn-main">BUKU RESEP</button>
+            <button onclick="resetData()" class="text-xs text-gray-400 mt-10">Reset Progres Game</button>
+        </div>
+        <div class="absolute bottom-6 flex gap-6 font-bold text-primary-brown">
+            <div>Level: <span id="ui-level">1</span></div>
+            <div>Uang: Rp <span id="ui-money-menu">0</span></div>
+        </div>
+    </div>
+
+    <!-- 3. GAMEPLAY -->
+    <div id="gameplay" class="screen">
+        <!-- Header Bar -->
+        <div class="bg-white p-3 flex justify-between items-center shadow-lg border-b-4 border-yellow-400">
+            <div class="flex flex-col">
+                <span class="text-[10px] font-bold text-gray-400">PENDAPATAN</span>
+                <span class="text-green-600 font-bold">Rp <span id="gp-money">0</span></span>
+            </div>
+            <div class="text-center">
+                <span id="gp-stars" class="text-yellow-400 text-xl tracking-tighter">★★★</span>
+                <div class="text-[9px] font-bold text-gray-400">KEPUASAN PELANGGAN</div>
+            </div>
+            <button onclick="changeScreen('main-menu')" class="bg-red-500 text-white p-2 rounded-xl text-xs font-bold shadow-md">MENU</button>
+        </div>
+
+        <!-- Pelanggan & Pesanan -->
+        <div class="flex-1 relative flex flex-col items-center p-4">
+            <div id="customer-wrap" class="mt-4 transition-all duration-500 opacity-0 transform translate-y-5">
+                <div class="order-bubble">
+                    <div class="text-[10px] font-bold text-gray-400 mb-1">MAU PESAN:</div>
+                    <div id="order-name" class="font-bold text-red-600 text-sm">NASI GORENG UDANG</div>
+                    <div id="order-ingredients" class="flex flex-wrap justify-center gap-1 mt-2">
+                        <!-- Ikon bahan pesanan -->
+                    </div>
+                </div>
+                <div class="text-center mt-2">
+                    <div class="text-6xl" id="customer-emoji">👨‍💼</div>
+                </div>
+                <!-- Patience Bar -->
+                <div class="w-full h-2 bg-gray-200 rounded-full mt-2 overflow-hidden border border-white">
+                    <div id="patience-bar" class="h-full bg-green-500 w-full"></div>
+                </div>
+            </div>
+
+            <!-- Area Memasak -->
+            <div class="absolute bottom-40 flex flex-col items-center">
+                <div id="pan-wrap" class="relative">
+                    <div id="the-api" class="api"></div>
+                    <div id="the-wajan" class="wajan-area">
+                        <div class="wajan-handle"></div>
+                        <div id="ingredients-in-pan" class="absolute inset-0 flex flex-wrap gap-1 p-4 justify-center items-center"></div>
+                    </div>
+                </div>
+                <button id="btn-goreng" onclick="startCooking()" class="btn-main w-full !m-0 mt-6 !bg-orange-600 !text-white !border-orange-900">GORENG!</button>
+            </div>
+        </div>
+
+        <!-- Panel Bahan -->
+        <div class="bg-white p-2 grid grid-cols-5 gap-1 border-t-4 border-gray-200">
+            <div onclick="addIng('Nasi')" class="ingredient-item">
+                <div class="text-xl">🍚</div><div class="font-bold">Nasi</div><div class="text-[9px]"><span id="stk-Nasi">0</span></div>
+            </div>
+            <div onclick="addIng('Telur')" class="ingredient-item">
+                <div class="text-xl">🍳</div><div class="font-bold">Telur</div><div class="text-[9px]"><span id="stk-Telur">0</span></div>
+            </div>
+            <div onclick="addIng('Udang')" class="ingredient-item">
+                <div class="text-xl">🦐</div><div class="font-bold">Udang</div><div class="text-[9px]"><span id="stk-Udang">0</span></div>
+            </div>
+            <div onclick="addIng('Teri')" class="ingredient-item">
+                <div class="text-xl">🐟</div><div class="font-bold">Teri</div><div class="text-[9px]"><span id="stk-Teri">0</span></div>
+            </div>
+            <div onclick="addIng('Sawi')" class="ingredient-item">
+                <div class="text-xl">🥬</div><div class="font-bold">Sawi</div><div class="text-[9px]"><span id="stk-Sawi">0</span></div>
+            </div>
+            <div onclick="addIng('Bumbu')" class="ingredient-item">
+                <div class="text-xl">🧂</div><div class="font-bold">Bumbu</div><div class="text-[9px]"><span id="stk-Bumbu">0</span></div>
+            </div>
+            <div onclick="addIng('Kecap')" class="ingredient-item">
+                <div class="text-xl">🧴</div><div class="font-bold">Kecap</div><div class="text-[9px]"><span id="stk-Kecap">0</span></div>
+            </div>
+            <div onclick="addIng('Cabai')" class="ingredient-item">
+                <div class="text-xl">🌶️</div><div class="font-bold">Cabai</div><div class="text-[9px]"><span id="stk-Cabai">0</span></div>
+            </div>
+            <div onclick="addIng('Ayam')" class="ingredient-item">
+                <div class="text-xl">🍗</div><div class="font-bold">Ayam</div><div class="text-[9px]"><span id="stk-Ayam">0</span></div>
+            </div>
+            <button onclick="clearPan()" class="bg-gray-100 rounded-xl font-bold text-xs text-red-500">Reset<br>Wajan</button>
+        </div>
+    </div>
+
+    <!-- 4. SHOP SCREEN -->
+    <div id="shop" class="screen bg-white">
+        <div class="p-4 bg-yellow-400 flex justify-between items-center shadow-md">
+            <h2 class="game-font text-xl">PASAR TRADISIONAL</h2>
+            <button onclick="changeScreen('main-menu')" class="bg-white p-2 rounded-lg font-bold text-xs">KEMBALI</button>
+        </div>
+        <div class="p-4 bg-green-100 text-center font-bold text-green-700">
+            Uang: Rp <span id="shop-money">0</span>
+        </div>
+        <div id="shop-list" class="flex-1 overflow-y-auto p-4 space-y-3">
+            <!-- Item belanja diisi JS -->
+        </div>
+    </div>
+
+    <!-- 5. RECIPE SCREEN -->
+    <div id="recipes" class="screen bg-yellow-50">
+        <div class="p-4 bg-red-600 text-white flex justify-between items-center">
+            <h2 class="game-font text-xl">BUKU RESEP RAHASIA</h2>
+            <button onclick="changeScreen('main-menu')" class="bg-white text-red-600 p-2 rounded-lg font-bold text-xs">TUTUP</button>
+        </div>
+        <div id="recipe-list" class="flex-1 overflow-y-auto p-4 space-y-3">
+            <!-- List resep diisi JS -->
+        </div>
+    </div>
+</div>
+
+<!-- Pesan Modal -->
+<div id="modal-msg" class="fixed inset-0 bg-black/70 z-[200] hidden items-center justify-center p-10">
+    <div class="bg-white rounded-3xl p-6 w-full text-center">
+        <h3 id="modal-title" class="game-font text-2xl mb-2 text-red-600">BERHASIL!</h3>
+        <p id="modal-body" class="mb-6 font-bold text-gray-600">Pelanggan sangat senang dengan Nasi Goreng buatanmu.</p>
+        <button onclick="closeModal()" class="btn-main w-full !m-0">LANJUTKAN</button>
+    </div>
+</div>
+
+<script>
+    // --- KONFIGURASI DATA ---
+    const CONFIG = {
+        recipes: [
+            { id: 'biasa', name: 'Nasi Goreng Polos', ingredients: ['Nasi', 'Bumbu', 'Kecap'], price: 10000 },
+            { id: 'telur', name: 'Nasi Goreng Telur', ingredients: ['Nasi', 'Bumbu', 'Kecap', 'Telur'], price: 15000 },
+            { id: 'udang', name: 'Nasi Goreng Udang', ingredients: ['Nasi', 'Bumbu', 'Kecap', 'Udang', 'Sawi'], price: 25000 },
+            { id: 'teri', name: 'Nasi Goreng Teri', ingredients: ['Nasi', 'Bumbu', 'Kecap', 'Teri'], price: 18000 },
+            { id: 'spesial', name: 'Nasi Goreng Spesial', ingredients: ['Nasi', 'Bumbu', 'Kecap', 'Telur', 'Udang', 'Ayam', 'Sawi'], price: 45000 }
+        ],
+        items: [
+            { id: 'Nasi', icon: '🍚', price: 2000 },
+            { id: 'Telur', icon: '🍳', price: 3000 },
+            { id: 'Udang', icon: '🦐', price: 5000 },
+            { id: 'Teri', icon: '🐟', price: 4000 },
+            { id: 'Sawi', icon: '🥬', price: 1500 },
+            { id: 'Bumbu', icon: '🧂', price: 1000 },
+            { id: 'Kecap', icon: '🧴', price: 1000 },
+            { id: 'Cabai', icon: '🌶️', price: 2000 },
+            { id: 'Ayam', icon: '🍗', price: 6000 }
+        ],
+        customers: [
+            { emoji: '👨‍💼', type: 'biasa', speed: 1 },
+            { emoji: '😡', type: 'marah', speed: 1.8 },
+            { emoji: '👸', type: 'vip', speed: 0.7 }
+        ]
+    };
+
+    let state = {
+        money: 50000,
+        level: 1,
+        stocks: { Nasi: 10, Telur: 5, Udang: 2, Teri: 2, Sawi: 5, Bumbu: 10, Kecap: 10, Cabai: 5, Ayam: 2 },
+        inventory: [],
+        currentOrder: null,
+        patience: 100,
+        isCooking: false,
+        timerInt: null
+    };
+
+    // --- LOGIKA UTAMA ---
+
+    window.onload = () => {
+        loadData();
+        startSplashScreen();
+        renderShop();
+        renderRecipes();
+        updateUI();
+    };
+
+    function startSplashScreen() {
+        let p = 0;
+        const bar = document.getElementById('load-progress');
+        const intv = setInterval(() => {
+            p += 2;
+            bar.style.width = p + '%';
+            if (p >= 100) {
+                clearInterval(intv);
+                changeScreen('main-menu');
+            }
+        }, 40);
+    }
+
+    function changeScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        
+        if (id === 'gameplay') {
+            resetPan();
+            spawnCustomer();
+        } else {
+            clearInterval(state.timerInt);
+        }
+        updateUI();
+    }
+
+    function updateUI() {
+        // UI Menu
+        document.getElementById('ui-money-menu').innerText = state.money.toLocaleString();
+        document.getElementById('ui-level').innerText = state.level;
+        
+        // UI Gameplay
+        document.getElementById('gp-money').innerText = state.money.toLocaleString();
+        document.getElementById('shop-money').innerText = state.money.toLocaleString();
+        
+        // Stok display
+        for (let key in state.stocks) {
+            const el = document.getElementById(`stk-${key}`);
+            if (el) el.innerText = state.stocks[key];
+        }
+        
+        saveData();
+    }
+
+    // --- SISTEM MEMASAK ---
+
+    function addIng(name) {
+        if (state.isCooking) return;
+        if (state.stocks[name] <= 0) {
+            showModal("Stok Habis!", `Kamu perlu beli ${name} di pasar.`);
+            return;
+        }
+
+        state.stocks[name]--;
+        state.inventory.push(name);
+        
+        const pan = document.getElementById('ingredients-in-pan');
+        const div = document.createElement('div');
+        div.className = "text-2xl animate-bounce";
+        div.innerText = getIcon(name);
+        pan.appendChild(div);
+        
+        updateUI();
+    }
+
+    function clearPan() {
+        if (state.isCooking) return;
+        state.inventory = [];
+        document.getElementById('ingredients-in-pan').innerHTML = '';
+    }
+
+    function startCooking() {
+        if (state.inventory.length === 0 || state.isCooking) return;
+        
+        state.isCooking = true;
+        const wajan = document.getElementById('the-wajan');
+        const api = document.getElementById('the-api');
+        
+        wajan.classList.add('shaking');
+        api.style.display = 'block';
+
+        // Efek asap
+        const smokeIntv = setInterval(() => {
+            if (!state.isCooking) clearInterval(smokeIntv);
+            createSmoke();
+        }, 250);
+
+        setTimeout(() => {
+            wajan.classList.remove('shaking');
+            api.style.display = 'none';
+            finishCooking();
+        }, 2000);
+    }
+
+    function finishCooking() {
+        state.isCooking = false;
+        
+        // Cek Resep
+        const invSorted = [...state.inventory].sort();
+        const reqSorted = [...state.currentOrder.ingredients].sort();
+        
+        const isMatch = JSON.stringify(invSorted) === JSON.stringify(reqSorted);
+        
+        if (isMatch) {
+            const profit = state.currentOrder.price;
+            state.money += profit;
+            state.level += 0.1;
+            showModal("Lezat!", `Nasi goreng sudah disajikan. Kamu dapat Rp ${profit.toLocaleString()}`);
+            spawnCustomer();
+        } else {
+            showModal("Gagal!", "Bahannya salah! Pelanggan tidak mau bayar.");
+            // Penalti rating bisa ditambah di sini
+        }
+        
+        resetPan();
+        updateUI();
+    }
+
+    function resetPan() {
+        state.inventory = [];
+        document.getElementById('ingredients-in-pan').innerHTML = '';
+        state.isCooking = false;
+    }
+
+    function createSmoke() {
+        const wrap = document.getElementById('pan-wrap');
+        const smoke = document.createElement('div');
+        smoke.className = 
